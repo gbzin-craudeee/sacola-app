@@ -1,0 +1,171 @@
+<!doctype html>
+<html lang="pt-BR"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Sacola da Vendedora</title>
+<link rel="manifest" href="manifest.webmanifest"><link rel="apple-touch-icon" href="icon-192.png"><meta name="theme-color" content="#dcc6a4">
+<meta name="claude:search" content="App para vendedora de lingerie: controle de peças penduradas com clientes (consignado), consulta de preço e cadastro de produtos por código de barras. Visual em tons de bege com borda de renda.">
+<link href="https://fonts.googleapis.com/css2?family=Gloock&family=Figtree:wght@400;600&display=swap" rel="stylesheet">
+<style>
+:root{color-scheme:light;--bg:#f6efe4;--card:#fffaf2;--ink:#3d2f20;--mut:#76644f;--plum:#866440;--on:#fff;--line:#e6d7c0;--topo:#dcc6a4;box-sizing:border-box;padding-top:env(safe-area-inset-top,0);padding-bottom:env(safe-area-inset-bottom,0)}
+@media(prefers-color-scheme:dark){:root:not([data-theme=light]){color-scheme:dark;--bg:#211b14;--card:#2f271d;--ink:#f4eadb;--mut:#bfae95;--plum:#dcc19a;--on:#2a1f12;--line:#4a3d2d;--topo:#43372a}}
+:root[data-theme=dark]{color-scheme:dark;--bg:#211b14;--card:#2f271d;--ink:#f4eadb;--mut:#bfae95;--plum:#dcc19a;--on:#2a1f12;--line:#4a3d2d;--topo:#43372a}
+*{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.45 Figtree,system-ui,sans-serif;padding-bottom:88px}
+header{background:var(--topo);color:var(--ink);padding:18px 16px 8px;text-align:center}
+h1,h2,.preco{font-family:Gloock,Georgia,serif;font-weight:400;margin:0}h1{font-size:1.6rem}h2{font-size:1.2rem}
+.renda{height:12px;background:radial-gradient(circle at 12px 0,var(--topo) 11px,transparent 12px) 0 0/24px 12px}
+main{max-width:520px;margin:auto;padding:8px 14px}
+.card{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:14px;margin:12px 0}
+input,select{width:100%;font:inherit;padding:12px;margin:6px 0;border:1px solid var(--line);border-radius:10px;background:var(--bg);color:var(--ink)}
+button,.btn{font:600 .95rem Figtree,sans-serif;border:1px solid var(--plum);border-radius:99px;padding:11px 14px;background:var(--plum);color:var(--on);cursor:pointer;text-align:center}
+.sec{background:transparent;color:var(--plum)}.row{display:flex;gap:8px;margin:6px 0;align-items:center}.row>*{flex:1}
+nav{position:fixed;left:0;right:0;bottom:0;display:flex;gap:6px;background:var(--card);border-top:1px solid var(--line);padding:10px;padding-bottom:calc(10px + env(safe-area-inset-bottom,0px))}
+nav button{flex:1;background:transparent;color:var(--mut);border-color:transparent}nav button.on{background:var(--plum);color:var(--on)}
+.preco{font-size:3rem;color:var(--plum)}.mut{color:var(--mut);font-size:.9rem}video{width:100%;border-radius:12px;margin-top:8px}[hidden]{display:none!important}
+.item{border-top:1px solid var(--line);padding:10px 0}.item button{padding:6px 10px;font-size:.85rem}
+#msg{position:fixed;left:14px;right:14px;bottom:92px;background:var(--ink);color:var(--bg);border-radius:10px;padding:11px;text-align:center;z-index:5}
+</style></head><body>
+<header><h1>Sacola da Vendedora</h1><div class="mut" id="status" style="color:inherit">Carregando…</div></header><div class="renda"></div>
+<main>
+<section class="card" id="leitor">
+  <div class="row"><label class="btn">Fotografar código<input type="file" accept="image/*" capture="environment" id="foto" hidden></label><button class="sec" id="cam">Câmera ao vivo</button></div>
+  <video id="video" playsinline muted hidden></video>
+  <input id="codigo" inputmode="numeric" placeholder="Ou digite o código de barras" aria-label="Código de barras">
+</section>
+
+<section id="t-pend">
+  <div class="card"><h2>Deixar peça com cliente</h2>
+    <input id="cliente" placeholder="Nome da cliente" list="clientes"><datalist id="clientes"></datalist>
+    <div class="row"><input id="qtd" type="number" min="1" value="1" aria-label="Quantidade"><button id="pendurar">Pendurar peça</button></div>
+    <div class="mut">Leia ou digite o código acima antes.</div></div>
+  <div id="lista"></div>
+</section>
+
+<section id="t-preco" hidden><div class="card" id="res" style="text-align:center"></div></section>
+
+<section id="t-cad" hidden>
+  <div class="card"><h2>Cadastrar produto</h2>
+    <input id="nome" placeholder="Nome (ex.: sutiã renda preto M)">
+    <input id="valor" inputmode="decimal" placeholder="Preço em R$ (ex.: 39,90)">
+    <div class="row"><button id="salvar">Salvar produto</button></div></div>
+  <div class="card"><h2>Produtos</h2><div id="prods"></div></div>
+</section>
+<div class="card"><h2>Backup</h2><div class="row"><button id="exp">Salvar backup</button><label class="btn sec">Restaurar<input type="file" id="imp" accept=".json,application/json" hidden></label></div><div class="mut">Restaurar junta o backup aos dados atuais.</div></div>
+</main>
+<nav><button data-t="pend" class="on">Pendurados</button><button data-t="preco">Preços</button><button data-t="cad">Cadastrar</button></nav>
+<div id="msg" hidden role="status"></div>
+<script src="https://cdn.jsdelivr.net/npm/@zxing/library@0.21.3/umd/index.min.js"></script>
+<script>
+const $=id=>document.getElementById(id), KEY='sacola';
+let dados={}, col=null, pronto=false, aba='pend', leitorVivo=null, tm;
+const brl=v=>v.toLocaleString('pt-BR',{style:'currency',currency:'BRL'});
+function aviso(t){$('msg').textContent=t;$('msg').hidden=false;clearTimeout(tm);tm=setTimeout(()=>$('msg').hidden=true,3500)}
+function el(tag,txt,cls){const e=document.createElement(tag);if(txt!=null)e.textContent=txt;if(cls)e.className=cls;return e}
+function botao(txt,fn,cls){const b=el('button',txt,cls);b.onclick=fn;return b}
+function local(){try{localStorage.setItem(KEY,JSON.stringify(dados));return true}catch(e){return false}}
+async function gravar(id,obj){
+  if(!pronto){aviso('Aguarde os dados carregarem.');return false}
+  try{
+    if(col){obj?await col.doc(id).set(obj):await col.doc(id).delete()}
+    obj?dados[id]=obj:delete dados[id];
+    if(!col&&!local()){aviso('Sem espaço para salvar. Faça um backup.')}
+    render();return true
+  }catch(e){aviso('Não foi possível salvar. Tente de novo.');return false}
+}
+const cod=()=>$('codigo').value.replace(/[^0-9A-Za-z-]/g,'');
+const prod=c=>dados['p_'+c];
+function confirmar(b,fn){let armado=false;b.onclick=()=>{if(armado)return fn();armado=true;b.textContent='Tocar de novo';setTimeout(()=>{armado=false;render()},2500)};return b}
+
+function render(){
+  const c=cod(), p=prod(c), r=$('res');
+  r.replaceChildren();
+  if(!c)r.append(el('p','Leia um código para ver o preço.','mut'));
+  else if(p)r.append(el('h2',p.nome||'Produto'),el('div',brl(p.preco),'preco'),el('div',c,'mut'));
+  else r.append(el('p','Produto '+c+' ainda não cadastrado.'),botao('Cadastrar agora',()=>ir('cad')));
+
+  const grupos={};
+  Object.entries(dados).filter(([k])=>k[0]==='h').forEach(([k,v])=>(grupos[v.cliente]=grupos[v.cliente]||[]).push([k,v]));
+  const L=$('lista');L.replaceChildren();$('clientes').replaceChildren();
+  Object.keys(grupos).sort().forEach(n=>{
+    const o=el('option');o.value=n;$('clientes').append(o);
+    const card=el('div',null,'card'), total=grupos[n].reduce((s,[,v])=>s+v.preco*v.qtd,0);
+    card.append(el('h2',n),el('div','Total pendurado: '+brl(total),'mut'));
+    grupos[n].forEach(([k,v])=>{
+      const i=el('div',null,'item'), acoes=el('div',null,'row');
+      i.append(el('div',v.qtd+' × '+v.nome+' — '+brl(v.preco*v.qtd)),el('div','Deixado em '+v.data+(v.vendido?' · vendido, falta receber':''),'mut'));
+      if(!v.vendido)acoes.append(botao('Vendeu',()=>gravar(k,{...v,vendido:true})),confirmar(botao('Devolveu',null,'sec'),()=>gravar(k,null)));
+      else acoes.append(confirmar(botao('Recebi o pagamento',null),()=>gravar(k,null)));
+      i.append(acoes);card.append(i)
+    });
+    L.append(card)
+  });
+  if(!L.children.length)L.append(el('p','Nenhuma peça pendurada.','mut'));
+
+  const P=$('prods');P.replaceChildren();
+  Object.entries(dados).filter(([k])=>k[0]==='p').forEach(([k,v])=>{
+    const i=el('div',null,'item row');
+    i.append(el('div',(v.nome||k.slice(2))+' — '+brl(v.preco)),botao('Editar',()=>{$('codigo').value=k.slice(2);preencher();render();scrollTo(0,0)},'sec'));
+    P.append(i)
+  });
+  if(!P.children.length)P.append(el('p','Nenhum produto cadastrado.','mut'));
+}
+function preencher(){const p=prod(cod());$('nome').value=p?p.nome:'';$('valor').value=p?p.preco.toFixed(2).replace('.',','):''}
+function ir(t){aba=t;['pend','preco','cad'].forEach(x=>$('t-'+x).hidden=x!==t);document.querySelectorAll('nav button').forEach(b=>b.classList.toggle('on',b.dataset.t===t));scrollTo(0,0)}
+document.querySelectorAll('nav button').forEach(b=>b.onclick=()=>ir(b.dataset.t));
+$('codigo').oninput=()=>{preencher();render()};
+function lido(t){$('codigo').value=t;preencher();render();aviso('Código lido: '+t)}
+
+$('foto').onchange=async e=>{
+  const f=e.target.files[0];e.target.value='';if(!f)return;
+  const url=URL.createObjectURL(f);
+  try{
+    const img=new Image();img.src=url;await img.decode();
+    const k=Math.min(1,1600/Math.max(img.width,img.height)), cv=document.createElement('canvas');
+    cv.width=img.width*k;cv.height=img.height*k;cv.getContext('2d').drawImage(img,0,0,cv.width,cv.height);
+    const r=await new ZXing.BrowserMultiFormatReader().decodeFromImageUrl(cv.toDataURL('image/jpeg'));
+    lido(r.getText())
+  }catch(err){aviso('Não li o código. Fotografe de perto, com boa luz, ou digite.')}
+  URL.revokeObjectURL(url)
+};
+function parar(){if(leitorVivo){leitorVivo.reset();leitorVivo=null}$('video').hidden=true;$('cam').textContent='Câmera ao vivo'}
+$('cam').onclick=async()=>{
+  if(leitorVivo)return parar();
+  try{
+    leitorVivo=new ZXing.BrowserMultiFormatReader();$('video').hidden=false;$('cam').textContent='Parar câmera';
+    await leitorVivo.decodeFromConstraints({video:{facingMode:'environment'}},$('video'),r=>{if(r){lido(r.getText());parar()}})
+  }catch(e){parar();aviso('Câmera ao vivo indisponível aqui. Use “Fotografar código”.')}
+};
+$('salvar').onclick=async()=>{
+  const c=cod(), s=$('valor').value.replace(/[^\d.,]/g,''), v=Number(s.includes(',')?s.replace(/\./g,'').replace(',','.'):s);
+  if(!c)return aviso('Leia ou digite o código de barras.');
+  if(!(v>0))return aviso('Digite um preço válido.');
+  if(await gravar('p_'+c,{nome:$('nome').value.trim(),preco:v})){aviso('Produto salvo');$('codigo').value=$('nome').value=$('valor').value='';render()}
+};
+$('pendurar').onclick=async()=>{
+  const c=cod(), p=prod(c), n=$('cliente').value.trim(), q=Math.floor(Number($('qtd').value));
+  if(!c)return aviso('Leia ou digite o código de barras.');
+  if(!p){aviso('Cadastre o preço desta peça primeiro.');return ir('cad')}
+  if(!n||!(q>0))return aviso('Preencha a cliente e a quantidade.');
+  if(await gravar('h_'+Date.now(),{cliente:n,qtd:q,nome:p.nome||c,preco:p.preco,data:new Date().toLocaleDateString('pt-BR')})){aviso('Peça pendurada');$('codigo').value='';$('qtd').value=1;render()}
+};
+(async()=>{
+  try{
+    const db=window.claude&&await claude.use('db'), user=db&&await claude.use('user');
+    if(db&&user){
+      col=db.collection('data/users/'+await user.id());
+      col.onSnapshot(s=>{dados={};s.docs.forEach(d=>dados[d.id]={...d.data()});pronto=true;$('status').textContent='Dados salvos na sua conta';render()},
+        ()=>{$('status').textContent='Erro ao carregar. Feche e abra de novo.'});
+      return
+    }
+  }catch(e){col=null}
+  try{dados=JSON.parse(localStorage.getItem(KEY))||{}}catch(e){}
+  pronto=true;$('status').textContent='Dados salvos só neste aparelho';render()
+})();
+render();
+$('exp').onclick=()=>{const a=el('a');a.href=URL.createObjectURL(new Blob([JSON.stringify(dados)],{type:'application/json'}));a.download='backup-sacola.json';a.click()};
+$('imp').onchange=async e=>{const f=e.target.files[0];e.target.value='';if(!f)return;
+  try{const n=JSON.parse(await f.text());
+    const ok=Object.entries(n).every(([k,v])=>/^[ph]_/.test(k)&&v&&typeof v.preco==='number');
+    if(!ok)throw 0;Object.assign(dados,n);if(!local())throw 0;render();aviso('Backup restaurado')
+  }catch(x){aviso('Não foi possível restaurar este arquivo.')}};
+if('serviceWorker' in navigator)navigator.serviceWorker.register('sw.js');
+</script></body></html>
